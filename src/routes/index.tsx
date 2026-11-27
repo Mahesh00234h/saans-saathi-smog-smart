@@ -1,23 +1,75 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from '@tanstack/react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, BellRing, Bike, BusFront, Check, ChevronDown, CircleHelp, Clock3, Footprints, Heart, House, Info, Leaf, MapPin, Moon, Send, ShieldCheck, Sparkles, Sprout, Sun, Users, Wallet, Wind, X, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { assistantReply, category, defaults, getImpact, lifestyles, routine, validateSettings, type Settings } from '@/lib/air-quality';
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
+export const Route = createFileRoute('/')({
+  head: () => ({ meta: [
+    { title: 'SaansSaathi — Breathe smarter. Live safer.' },
+    { name: 'description', content: 'Your personal urban air quality companion. Build a safer daily routine, create a cleaner home, and explore lower-emission choices with clearly labeled demo AQI.' },
+    { property: 'og:title', content: 'SaansSaathi — Your daily breathing companion' },
+    { property: 'og:description', content: 'Personalized pollution precautions, practical home tips, and transparent greener choices for your household.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
+  ] }), component: Dashboard,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const prompts = ['Plan a safer school commute', 'Improve indoor air on a budget', 'Suggest a low-emission workday'];
+const icons = { sun: Sun, bus: BusFront, leaf: Leaf, moon: Moon };
+function Dashboard() {
+  const [settings, setSettings] = useState<Settings>({ ...defaults });
+  const [ready, setReady] = useState(false);
+  const [storageIssue, setStorageIssue] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
+  useEffect(() => { try { const saved = localStorage.getItem('saanssaathi-settings'); if (saved) setSettings(validateSettings(JSON.parse(saved))); } catch { setStorageIssue(true); } setReady(true); }, []);
+  useEffect(() => { if (!ready) return; try { localStorage.setItem('saanssaathi-settings', JSON.stringify(settings)); } catch { setStorageIssue(true); } }, [settings, ready]);
+  const update = <K extends keyof Settings>(key: K, value: Settings[K]) => setSettings(s => ({ ...s, [key]: value }));
+  const impact = getImpact(settings);
+  const poor = settings.aqi > 200;
+  const severe = settings.aqi > 400;
+  function ask(value: string) { const text = value.trim(); if (!text) return; setMessages(m => [...m.slice(-6), { role: 'user', text }, { role: 'assistant', text: assistantReply(text, settings) }]); setQuestion(''); }
+  function submit(e: FormEvent) { e.preventDefault(); ask(question); }
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="app-shell">
+      <header className="site-header"><div className="header-inner">
+        <a href="#" className="brand" aria-label="SaansSaathi home"><span className="brand-symbol"><Wind size={25} /></span><span>Saans<span className="brand-light">Saathi</span><small>Breathe smarter. Live safer.</small></span></a>
+        <nav className="desktop-nav" aria-label="Main navigation"><a className="active" href="#overview">Overview</a><a href="#daily-plan">My daily plan</a><a href="#impact">My impact <Leaf size={13}/></a></nav>
+        <span className="local-badge"><span className="status-dot"/> A little care. A cleaner tomorrow.</span>
+      </div></header>
+      <main className="page-wrap" id="overview">
+        <section className="page-heading"><div><div className="eyebrow"><Sprout size={14}/> YOUR EVERYDAY AIR COMPANION</div><h1>Better choices. Easier breaths<span>.</span></h1><p>A little guidance for your family. A positive change for your city.</p></div><div className="location-label"><MapPin size={16}/><span>{settings.location || 'Your location'}<small>Personalized for your everyday</small></span></div></section>
+        <div className="dashboard-grid">
+          <div className="main-column">
+            <section className={`aqi-card ${poor ? 'is-polluted' : 'is-clear'}`} aria-labelledby="aqi-heading">
+              <div className="aqi-card-top"><span className="section-kicker"><Wind size={17}/> THE AIR AROUND YOU</span><span className="demo-badge">DEMO DATA <Info size={12}/></span></div>
+              <div className="aqi-main"><div><h2 id="aqi-heading">A moment to check the air.</h2><p>{poor ? 'A few mindful changes can make today safer.' : 'Make the most of cleaner air, with a little care.'}</p><div className="aqi-reading"><label className="aqi-number"><span className="sr-only">Manual AQI</span><input aria-label="Manual AQI" type="number" min="0" max="500" step="1" value={settings.aqi} onChange={e => { if (e.target.value !== '') update('aqi', Math.min(500, Math.max(0, Math.round(Number(e.target.value))))); }}/></label><div><span className="category-pill">{category(settings.aqi)}</span><small>Indian AQI · 0–500</small></div></div><span className="aqi-caption">Demo / manually entered AQI <span>·</span> Click the number to edit</span></div><div className="air-art" aria-hidden="true"><div className="air-art-ring"><Wind size={64} strokeWidth={1.2}/></div><Leaf className="art-leaf" size={27}/><span className="art-line line-one"/><span className="art-line line-two"/></div></div>
+              <div className="aqi-scale"><div className="scale-track"><span/><span/><span/><span/><span/><span/></div><div className="scale-labels"><span>0 · Good</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500 · Severe</span></div></div>
+              <p className="data-note"><Info size={12}/> Not a live feed or sensor reading. Enter a value from an official local source.</p>
+            </section>
+            <div className={`smog-alert ${poor ? '' : 'safe-alert'}`} role="status"><span className="alert-icon">{poor ? <BellRing size={19}/> : <ShieldCheck size={19}/>}</span><div><strong>{poor ? severe ? 'Severe winter-smog precautions' : 'Winter-smog precautions' : 'Keep checking before heading out'}</strong><p>{poor ? severe ? 'Postpone nonessential outdoor trips. Stay indoors where practical; do not walk or cycle outdoors. Use a well-fitting N95/KN95 for essential exposure.' : 'Skip strenuous outdoor exercise. Limit time near traffic and wear a well-fitting N95/KN95 when outdoors.' : 'Conditions can change through the day. Choose quieter routes and check official hourly AQI before outdoor activity.'}{settings.sensitive ? ' Take extra care to limit exposure in your respiratory-sensitive household.' : ''}</p></div></div>
+            <section className="plan-section" id="daily-plan"><div className="section-heading"><div className="section-title"><span className="heading-icon"><Clock3 size={19}/></span><h2>Your plan for today</h2></div><span className="section-meta">Made for your lifestyle</span></div><div className="timeline">{routine(settings).map((item, index) => { const Icon = icons[item.icon as keyof typeof icons] ?? Sun; return <article className="timeline-item" key={item.time}><div className={`timeline-icon timeline-icon-${index}`}><Icon size={20}/></div><div className="timeline-content"><span className="time-label">{item.time}</span><h3>{item.title}</h3><p>{item.text}</p></div><span className="timeline-step">0{index + 1}</span></article>; })}</div><div className="plan-footer"><ShieldCheck size={15}/><span>Small adjustments. Your wellbeing comes first.</span></div></section>
+            <section className="home-section" id="home-air"><div className="section-heading"><div className="section-title"><span className="heading-icon"><House size={19}/></span><h2>Cleaner air at home</h2></div><span className="tiny-tag">LOW-COST, HIGH-CARE</span></div><div className="home-grid">{[
+              { icon: Wind, title: 'Let fresh air in. At the right time.', text: 'Close windows during pollution peaks. Ventilate briefly when official outdoor AQI is lower—closed rooms can trap indoor pollutants.' },
+              { icon: Sparkles, title: 'Damp cloth. A daily difference.', text: 'Wet-mop floors and damp-dust surfaces rather than dry sweeping, which can stir particles back into the air.' },
+              { icon: House, title: 'Less smoke, a calmer home.', text: 'Skip incense, candles, and smoking indoors. Run kitchen exhaust while cooking; it helps remove pollutants at their source.' },
+              { icon: ShieldCheck, title: settings.budget ? 'Start simple, upgrade if you can.' : 'Filter thoughtfully, if affordable.', text: 'A correctly sized HEPA purifier can help filter particles, but costs and filter changes add up. No specific indoor AQI improvement is promised.' },
+            ].map(t => <article className="home-tip" key={t.title}><t.icon size={21}/><h3>{t.title}</h3><p>{t.text}</p></article>)}</div></section>
+            <section className="switch-section"><div className="section-heading"><div className="section-title"><span className="heading-icon"><Sprout size={20}/></span><h2>Make a greener switch</h2></div><span className="section-meta">Better for you. Better for everyone.</span></div><div className="switch-list">{[
+              { key: 'transport' as const, icon: BusFront, title: settings.transit ? 'One less solo car on the road' : 'Share the ride, share the impact', detail: settings.transit ? 'Choose bus or metro for your regular commute.' : 'Try a two-person carpool for your regular commute.', why: `Shared journeys use less fuel per person.${poor ? ' Minimize outdoor waiting in poor air.' : ' Walk or cycle only if AQI and route are suitable.'}` },
+              { key: 'errands' as const, icon: Footprints, title: settings.lifestyle === 'Family with children' ? 'One trip. The whole family’s errands.' : 'Bundle errands into one trip', detail: 'Combine shopping and pickups; turn off the engine while waiting.', why: 'Fewer vehicle kilometres and less idling mean less fuel burned.' },
+              { key: 'energy' as const, icon: Zap, title: 'Save a little energy, every day', detail: 'Switch off unused lights and appliances; choose efficient settings.', why: 'Lower electricity use reduces demand for power generation.' },
+            ].map(choice => <article className="switch-item" key={choice.key}><span className="switch-icon"><choice.icon size={21}/></span><div><h3>{choice.title}</h3><p>{choice.detail}</p><p className="why"><Leaf size={12}/><span><b>Why it matters:</b> {choice.why}</span></p></div><Switch aria-label={choice.title} checked={settings[choice.key]} onCheckedChange={v => update(choice.key, v)}/></article>)}</div></section>
+          </div>
+          <aside className="side-column">
+            <section className="profile-card"><div className="side-card-heading"><h2>Your everyday, your way</h2><Users size={18}/></div><p className="side-intro">A little about you. More relevant guidance.</p><div className="profile-fields"><label htmlFor="location">Your location</label><div className="input-with-icon"><MapPin size={16}/><input id="location" value={settings.location} maxLength={100} onChange={e => update('location', e.target.value)} placeholder="City, State"/></div><label htmlFor="lifestyle">Who are we planning for?</label><div className="select-wrap"><Users size={16}/><select id="lifestyle" value={settings.lifestyle} onChange={e => update('lifestyle', e.target.value as Settings['lifestyle'])}>{lifestyles.map(l => <option key={l}>{l}</option>)}</select><ChevronDown size={14}/></div><span className="field-label">What matters to your household?</span><div className="priorities">{[{ key:'budget' as const, icon: Wallet, label:'Low budget' },{ key:'sensitive' as const, icon: Heart, label:'Respiratory-sensitive household' },{ key:'transit' as const, icon: BusFront, label:'Public transport access' }].map(p => <label className={`priority-option ${settings[p.key] ? 'selected' : ''}`} key={p.key}><p.icon size={15}/><span>{p.label}</span><input type="checkbox" checked={settings[p.key]} onChange={e => update(p.key, e.target.checked)}/></label>)}</div></div><div className="saved-note"><Check size={13}/>{storageIssue ? 'Settings work for this visit; saving is unavailable.' : 'Saved on this device. No account needed.'}</div></section>
+            <section className="impact-card" id="impact"><div className="side-card-heading"><h2>Your small changes add up</h2><Leaf size={19}/></div><span className="impact-eyebrow">YOUR ILLUSTRATIVE WEEKLY IMPACT</span><div className="impact-number" aria-live="polite">{impact.total.toFixed(1)}<span>kg CO₂e</span></div><p className="impact-sub"><span><ArrowDown size={13}/> avoided</span> compared with your baseline</p><div className="impact-bars"><div><span>Solo-car & usual-use baseline</span><b>22.8 kg</b></div><div className="bar baseline-bar"/><div><span>With your selected choices</span><b>{(22.8 - impact.total).toFixed(1)} kg</b></div><progress className="impact-progress" max={22.8} value={22.8 - impact.total} aria-label="Estimated emissions with selected choices"/></div><div className="impact-message"><Sprout size={19}/><span>Cleaner choices are a collective effort.<br/><strong>Your everyday decisions matter.</strong></span></div><p className="estimate-note">Approximate illustrative estimates, not measured local pollution reductions. CO₂e savings do not equal a measurable AQI improvement.</p><details className="estimate-details"><summary><CircleHelp size={13}/> How we estimate <ChevronDown size={14}/></summary><div><p><b>Baseline:</b> 100 km/week solo-car commute × 0.18 kg CO₂e/km = 18 kg; a separate 10 km errand trip = 2 kg at 0.20 kg/km; 4 kWh discretionary electricity × 0.70 kg/kWh = 2.8 kg. Total: 22.8 kg/week.</p><p><b>Selected changes:</b> public transport at 0.06 kg/km saves 12 kg/week, or a two-person carpool at 0.09 kg/person-km saves 9 kg. Combining errands saves 2 kg; saving 4 kWh saves 2.8 kg.</p><p>Generic rounded assumptions, not Pune measurements. Actual distances, vehicle occupancy, fuel, and electricity mix vary. These estimates concern climate emissions, not personal exposure or an AQI forecast.</p></div></details></section>
+            <section className="assistant-card"><div className="side-card-heading"><div className="assistant-title"><span><Sparkles size={18}/></span><h2>Ask SaansSaathi</h2></div><span className="online-dot"/></div><span className="assistant-label">AI-STYLE DEMO ASSISTANT</span><p className="assistant-intro">A little clarity for your everyday choices.</p><div className="assistant-greeting"><span className="mini-spark"><Sparkles size={14}/></span><p>Hi there! Let’s find a safer, greener way through your day. What’s on your mind?</p></div><p className="demo-explanation">Context-aware, rule-based replies. No live AI model or external service.</p><div className="prompt-list">{prompts.map(p => <Button variant="outline" key={p} onClick={() => ask(p)}>{p}<ArrowUpRight size={13}/></Button>)}</div>{messages.length > 0 && <div className="chat-messages" role="log" aria-label="Conversation" aria-live="polite">{messages.map((m,i) => <div key={i} className={`chat-message ${m.role}`}><span>{m.role === 'user' ? 'You' : 'SaansSaathi · demo'}</span><p>{m.text}</p></div>)}<Button variant="ghost" size="sm" onClick={() => setMessages([])}><X size={12}/>Clear conversation</Button></div>}<form className="assistant-form" onSubmit={submit}><input aria-label="Ask SaansSaathi" placeholder="Ask a question…" value={question} maxLength={500} onChange={e => setQuestion(e.target.value)}/><Button size="icon" type="submit" disabled={!question.trim()} aria-label="Send question"><ArrowRight size={18}/></Button></form><span className="private-note"><ShieldCheck size={11}/> Your conversations stay in this session.</span></section>
+            <div className="community-note"><span className="community-icon"><Users size={23}/></span><div><h3>Better air is a team effort.</h3><p>Share a ride, skip the idling, or start a cleaner-air conversation in your community.</p></div></div>
+          </aside>
+        </div>
+        <footer className="site-footer"><div className="disclaimer"><ShieldCheck size={18}/><p><strong>A caring companion, not a medical professional.</strong> Educational guidance only, not medical advice. Check official local AQI sources, such as CPCB’s <a href="https://airquality.cpcb.gov.in/AQI_India/" target="_blank" rel="noreferrer">National AQI dashboard <ArrowUpRight size={11}/></a>, for current conditions and follow public-health guidance.</p></div><div className="footer-bottom"><span className="footer-brand"><Wind size={17}/> SaansSaathi</span><span>Made with care. For the air we share.</span><span className="footer-challenge">CHALLENGE 06 <span>·</span> URBAN AIR QUALITY ASSISTANT</span></div></footer>
+      </main>
     </div>
   );
 }

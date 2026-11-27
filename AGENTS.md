@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep dashboard state in React and persist validated settings in localStorage after hydration, so the demo works without services or SSR mismatches.
+- Keep AQI classification, safety guidance, impact math, and deterministic assistant logic in a browser-safe domain module with focused tests, so all dashboard sections follow the same safety rules.
+- Define the visual system in src/styles.css and use shared UI controls, so presentation stays consistent.
